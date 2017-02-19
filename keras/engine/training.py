@@ -1447,6 +1447,9 @@ class Model(Container):
                                 samples_per_epoch=10000, nb_epoch=10)
         ```
         """
+
+	print("My fit generator.")
+
         wait_time = 0.01  # in seconds
         epoch = initial_epoch
 
@@ -1505,16 +1508,15 @@ class Model(Container):
         else:
             self.validation_data = None
 
-        enqueuer = None
+        callback_model.stop_training = False
+        while epoch < nb_epoch:
+            samples_seen = 0
+            try:
+                enqueuer = None
+                enqueuer = GeneratorEnqueuer(generator, pickle_safe=pickle_safe)
+                enqueuer.start(max_q_size=max_q_size, nb_worker=nb_worker)
 
-        try:
-            enqueuer = GeneratorEnqueuer(generator, pickle_safe=pickle_safe)
-            enqueuer.start(max_q_size=max_q_size, nb_worker=nb_worker)
-
-            callback_model.stop_training = False
-            while epoch < nb_epoch:
                 callbacks.on_epoch_begin(epoch)
-                samples_seen = 0
                 batch_index = 0
                 while samples_seen < samples_per_epoch:
                     generator_output = None
@@ -1555,6 +1557,8 @@ class Model(Container):
                     outs = self.train_on_batch(x, y,
                                                sample_weight=sample_weight,
                                                class_weight=class_weight)
+                    x=None
+                    y=None
 
                     if not isinstance(outs, list):
                         outs = [outs]
@@ -1575,36 +1579,36 @@ class Model(Container):
                                       'which might affect learning results. '
                                       'Set `samples_per_epoch` correctly '
                                       'to avoid this warning.')
-                    if samples_seen >= samples_per_epoch and do_validation:
-                        if val_gen:
-                            val_outs = self.evaluate_generator(
-                                validation_data,
-                                nb_val_samples,
-                                max_q_size=max_q_size,
-                                nb_worker=nb_worker,
-                                pickle_safe=pickle_safe)
-                        else:
-                            # no need for try/except because
-                            # data has already been validated
-                            val_outs = self.evaluate(
-                                val_x, val_y,
-                                batch_size=batch_size,
-                                sample_weight=val_sample_weights,
-                                verbose=0)
-                        if not isinstance(val_outs, list):
-                            val_outs = [val_outs]
-                        # same labels assumed
-                        for l, o in zip(out_labels, val_outs):
-                            epoch_logs['val_' + l] = o
+            finally:
+                if enqueuer is not None:
+                    enqueuer.stop()
+            if samples_seen >= samples_per_epoch and do_validation:
+                if val_gen:
+                    val_outs = self.evaluate_generator(
+                        validation_data,
+                        nb_val_samples,
+                        max_q_size=max_q_size,
+                        nb_worker=nb_worker,
+                        pickle_safe=pickle_safe)
+                else:
+                    # no need for try/except because
+                    # data has already been validated
+                    val_outs = self.evaluate(
+                        val_x, val_y,
+                        batch_size=batch_size,
+                        sample_weight=val_sample_weights,
+                        verbose=0)
+                if not isinstance(val_outs, list):
+                    val_outs = [val_outs]
+                # same labels assumed
+                for l, o in zip(out_labels, val_outs):
+                    epoch_logs['val_' + l] = o
 
-                callbacks.on_epoch_end(epoch, epoch_logs)
-                epoch += 1
-                if callback_model.stop_training:
-                    break
+            callbacks.on_epoch_end(epoch, epoch_logs)
+            epoch += 1
+            if callback_model.stop_training:
+                break
 
-        finally:
-            if enqueuer is not None:
-                enqueuer.stop()
 
         callbacks.on_train_end()
         return self.history
@@ -1682,6 +1686,8 @@ class Model(Container):
                     nb_samples = len(list(x.values())[0])
                 else:
                     nb_samples = len(x)
+                x=None
+                y=None
                 all_outs.append(outs)
 
                 processed_samples += nb_samples
