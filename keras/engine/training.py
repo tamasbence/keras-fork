@@ -475,7 +475,10 @@ class GeneratorEnqueuer(object):
                 if self._pickle_safe:
                     thread.terminate()
                 else:
+                    import datetime
+                    print("[DEBUG] ("+str(datetime.datetime.now())+") beginning of closing queue...")
                     thread.join(timeout)
+                    print("[DEBUG] ("+str(datetime.datetime.now())+") ... closing queue done.")
 
         if self._pickle_safe:
             if self.queue is not None:
