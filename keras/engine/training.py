@@ -1585,6 +1585,8 @@ class Model(Container):
             finally:
                 if enqueuer is not None:
                     enqueuer.stop()
+                import gc
+                print("[DEBUG] gc collect:"+str(gc.collect()))
             if samples_seen >= samples_per_epoch and do_validation:
                 if val_gen:
                     val_outs = self.evaluate_generator(
@@ -1699,6 +1701,8 @@ class Model(Container):
         finally:
             if enqueuer is not None:
                 enqueuer.stop()
+            import gc
+            print("[DEBUG] gc collect:"+str(gc.collect()))
 
         if not isinstance(outs, list):
             return np.average(np.asarray(all_outs),
