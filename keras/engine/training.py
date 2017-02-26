@@ -1545,6 +1545,8 @@ class Model(Container):
                                          '(x, y, sample_weight) '
                                          'or (x, y). Found: ' +
                                          str(generator_output))
+                    generator_output=None
+
                     # build batch logs
                     batch_logs = {}
                     if isinstance(x, list):
@@ -1682,6 +1684,7 @@ class Model(Container):
                     raise ValueError('output of generator should be a tuple '
                                      '(x, y, sample_weight) '
                                      'or (x, y). Found: ' + str(generator_output))
+                generator_output=None
 
                 outs = self.test_on_batch(x, y, sample_weight=sample_weight)
 
