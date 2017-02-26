@@ -24,6 +24,15 @@ from ..utils.generic_utils import Progbar
 from .. import callbacks as cbks
 
 
+import os
+import psutil
+import datetime
+
+def log_memory_function(msg):
+    process = psutil.Process(os.getpid())
+    print("[DEBUG]["+str(msg)+"]["+str(datetime.datetime.now())+"]:"+str(process.memory_info()))
+
+
 def standardize_input_data(data, names, shapes=None,
                            check_batch_axis=True,
                            exception_prefix=''):
@@ -1451,7 +1460,8 @@ class Model(Container):
         ```
         """
 
-	print("My fit generator.")
+        print("My fit generator.")
+        log_memory_function("00-00")
 
         wait_time = 0.01  # in seconds
         epoch = initial_epoch
@@ -1469,6 +1479,7 @@ class Model(Container):
             raise ValueError('When using a generator for validation data, '
                              'you must specify a value for "nb_val_samples".')
 
+        log_memory_function("00-01")
         out_labels = self.metrics_names
         callback_metrics = out_labels + ['val_' + n for n in out_labels]
 
@@ -1494,6 +1505,7 @@ class Model(Container):
         })
         callbacks.on_train_begin()
 
+        log_memory_function("00-02")
         if do_validation and not val_gen:
             if len(validation_data) == 2:
                 val_x, val_y = validation_data
@@ -1511,18 +1523,23 @@ class Model(Container):
         else:
             self.validation_data = None
 
+        log_memory_function("00-03")
         callback_model.stop_training = False
         while epoch < nb_epoch:
+            log_memory_function("01-00")
             samples_seen = 0
             try:
                 enqueuer = None
                 enqueuer = GeneratorEnqueuer(generator, pickle_safe=pickle_safe)
                 enqueuer.start(max_q_size=max_q_size, nb_worker=nb_worker)
+                log_memory_function("01-01")
 
                 callbacks.on_epoch_begin(epoch)
+                log_memory_function("01-02")
                 batch_index = 0
                 while samples_seen < samples_per_epoch:
                     generator_output = None
+                    log_memory_function("01-03")
                     while enqueuer.is_running():
                         if not enqueuer.queue.empty():
                             generator_output = enqueuer.queue.get()
@@ -1530,6 +1547,7 @@ class Model(Container):
                         else:
                             time.sleep(wait_time)
 
+                    log_memory_function("01-04")
                     if not hasattr(generator_output, '__len__'):
                         raise ValueError('output of generator should be a tuple '
                                          '(x, y, sample_weight) '
@@ -1546,6 +1564,7 @@ class Model(Container):
                                          'or (x, y). Found: ' +
                                          str(generator_output))
                     # build batch logs
+                    log_memory_function("01-05")
                     batch_logs = {}
                     if isinstance(x, list):
                         batch_size = x[0].shape[0]
@@ -1557,18 +1576,23 @@ class Model(Container):
                     batch_logs['size'] = batch_size
                     callbacks.on_batch_begin(batch_index, batch_logs)
 
+                    log_memory_function("01-06")
                     outs = self.train_on_batch(x, y,
                                                sample_weight=sample_weight,
                                                class_weight=class_weight)
+                    log_memory_function("01-07")
                     x=None
                     y=None
+                    log_memory_function("01-08")
 
                     if not isinstance(outs, list):
                         outs = [outs]
                     for l, o in zip(out_labels, outs):
                         batch_logs[l] = o
+                    log_memory_function("01-09")
 
                     callbacks.on_batch_end(batch_index, batch_logs)
+                    log_memory_function("01-10")
 
                     # construct epoch logs
                     epoch_logs = {}
@@ -1583,11 +1607,14 @@ class Model(Container):
                                       'Set `samples_per_epoch` correctly '
                                       'to avoid this warning.')
             finally:
+                log_memory_function("01-11")
                 if enqueuer is not None:
                     enqueuer.stop()
+                log_memory_function("01-12")
                 import gc
                 print("[DEBUG] gc collect:"+str(gc.collect()))
             if samples_seen >= samples_per_epoch and do_validation:
+                log_memory_function("02-00")
                 if val_gen:
                     val_outs = self.evaluate_generator(
                         validation_data,
@@ -1603,13 +1630,16 @@ class Model(Container):
                         batch_size=batch_size,
                         sample_weight=val_sample_weights,
                         verbose=0)
+                log_memory_function("02-01")
                 if not isinstance(val_outs, list):
                     val_outs = [val_outs]
                 # same labels assumed
                 for l, o in zip(out_labels, val_outs):
                     epoch_logs['val_' + l] = o
 
+            log_memory_function("03-00")
             callbacks.on_epoch_end(epoch, epoch_logs)
+            log_memory_function("03-01")
             epoch += 1
             if callback_model.stop_training:
                 break
@@ -1647,6 +1677,7 @@ class Model(Container):
             and/or metrics). The attribute `model.metrics_names` will give you
             the display labels for the scalar outputs.
         """
+        log_memory_function("10-00")
         self._make_test_function()
 
         processed_samples = 0
@@ -1655,11 +1686,12 @@ class Model(Container):
         weights = []
 
         enqueuer = None
-
+        log_memory_function("10-01")
         try:
+            log_memory_function("11-00")
             enqueuer = GeneratorEnqueuer(generator, pickle_safe=pickle_safe)
             enqueuer.start(nb_worker=nb_worker, max_q_size=max_q_size)
-
+            log_memory_function("11-01")
             while processed_samples < val_samples:
                 generator_output = None
                 while enqueuer.is_running():
@@ -1682,8 +1714,9 @@ class Model(Container):
                     raise ValueError('output of generator should be a tuple '
                                      '(x, y, sample_weight) '
                                      'or (x, y). Found: ' + str(generator_output))
-
+                log_memory_function("11-02")
                 outs = self.test_on_batch(x, y, sample_weight=sample_weight)
+                log_memory_function("11-03")
 
                 if isinstance(x, list):
                     nb_samples = len(x[0])
@@ -1691,16 +1724,20 @@ class Model(Container):
                     nb_samples = len(list(x.values())[0])
                 else:
                     nb_samples = len(x)
+                log_memory_function("11-04")
                 x=None
                 y=None
+                log_memory_function("11-05")
                 all_outs.append(outs)
 
                 processed_samples += nb_samples
                 weights.append(nb_samples)
-
+                log_memory_function("11-06")
         finally:
+            log_memory_function("12-00")
             if enqueuer is not None:
                 enqueuer.stop()
+            log_memory_function("12-01")
             import gc
             print("[DEBUG] gc collect:"+str(gc.collect()))
 
