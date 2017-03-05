@@ -846,7 +846,6 @@ class Model(Container):
                       (ins[0].shape[0], val_ins[0].shape[0]))
 
         nb_train_sample = ins[0].shape[0]
-        index_array = np.arange(nb_train_sample)
 
         self.history = cbks.History()
         callbacks = [cbks.BaseLogger()] + (callbacks or []) + [self.history]
@@ -877,15 +876,11 @@ class Model(Container):
 
         for epoch in range(initial_epoch, nb_epoch):
             callbacks.on_epoch_begin(epoch)
-            if shuffle == 'batch':
-                index_array = batch_shuffle(index_array, batch_size)
-            elif shuffle:
-                np.random.shuffle(index_array)
 
             batches = make_batches(nb_train_sample, batch_size)
             epoch_logs = {}
             for batch_index, (batch_start, batch_end) in enumerate(batches):
-                batch_ids = index_array[batch_start:batch_end]
+                batch_ids = np.arange(batch_start,batch_end)
                 try:
                     if isinstance(ins[-1], float):
                         # do not slice the training phase flag
